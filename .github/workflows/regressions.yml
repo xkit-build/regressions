@@ -5,6 +5,10 @@ name: regressions
 on:
   push:
     branches: [main]
+  # every night against main of xkit and of the plugins: what changes outside, a runner image, a release in a
+  # repository, a download, shows the next morning and not only with the next push
+  schedule:
+    - cron: '17 2 * * *'
   workflow_dispatch:
     inputs:
       ref:
@@ -26,7 +30,7 @@ on:
         default: false
 
 concurrency:
-  group: regressions-${{ github.ref }}-${{ inputs.ref || 'main' }}
+  group: regressions-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}-${{ inputs.ref || 'main' }}
   cancel-in-progress: true
 
 env:
@@ -35,7 +39,7 @@ env:
 
 jobs:
   linux:
-    if: github.event_name == 'push' || inputs.linux
+    if: github.event_name != 'workflow_dispatch' || inputs.linux
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
@@ -116,7 +120,7 @@ jobs:
 
   # the emulator needs the KVM of the Linux machines
   device:
-    if: (github.event_name == 'push' || inputs.linux) && contains(inputs.kinds || 'android', 'android')
+    if: (github.event_name != 'workflow_dispatch' || inputs.linux) && contains(inputs.kinds || 'android', 'android')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
